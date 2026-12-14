@@ -103,6 +103,7 @@ td.mono{font-variant-numeric:tabular-nums;white-space:nowrap}
     <button id="torchBtn" type="button" class="hide">Lampe</button>
     <button id="stopBtn" type="button" class="ghost" disabled>Arrêter</button>
   </div>
+  <div class="mute" id="dbg" style="font-size:13px;margin-top:4px;overflow-wrap:anywhere"></div>
 
   <form id="fiche" class="card">
     <label class="f" for="fImmat">Immatriculation</label>
@@ -160,20 +161,32 @@ const D2L={'2':'Z','5':'S','8':'B','6':'G','4':'A','7':'T'};
 const PAT=[0,0,1,1,1,0,0];// 0 = lettre, 1 = chiffre (SIV AA-123-AA)
 const fmtSiv=r=>r.slice(0,2)+'-'+r.slice(2,5)+'-'+r.slice(5);
 const sivOk=r=>/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(r)&&!/[IOU]/.test(r.slice(0,2)+r.slice(5))&&r.slice(0,2)!=='SS'&&r.slice(5)!=='SS'&&r.slice(2,5)!=='000';
+/* Renvoie {p, sur} : sur = lu tel quel sans correction */
 function findPlate(text){
   const s=String(text).toUpperCase().replace(/[^A-Z0-9]/g,'');
-  for(let i=0;i+7<=s.length;i++){const w=s.slice(i,i+7);if(sivOk(w))return fmtSiv(w)}
+  for(let i=0;i+7<=s.length;i++){const w=s.slice(i,i+7);if(sivOk(w))return{p:fmtSiv(w),sur:/[A-Z]{2}-\d{3}-[A-Z]{2}/.test(String(text).toUpperCase().replace(/\s*-\s*/g,'-'))}}
   for(let i=0;i+7<=s.length;i++){
     let ok=true;const r=[...s.slice(i,i+7)].map((c,k)=>{
       if(PAT[k]){if(/\d/.test(c))return c;if(L2D[c])return L2D[c]}else{if(/[A-Z]/.test(c))return c;if(D2L[c])return D2L[c]}
       ok=false;return c}).join('');
-    if(ok&&sivOk(r))return fmtSiv(r);
+    if(ok&&sivOk(r))return{p:fmtSiv(r),sur:false};
   }
   const f=String(text).toUpperCase().match(/\b(\d{1,4})\s*([A-HJ-NP-Z]{2,3})\s*(\d{2}|2A|2B)\b/);// ancien format FNI
-  return f?`${f[1]} ${f[2]} ${f[3]}`:null;
+  return f?{p:`${f[1]} ${f[2]} ${f[3]}`,sur:false}:null;
 }
 function cleanVin(t){return String(t).toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/O/g,'0').replace(/Q/g,'0').replace(/I/g,'1')}
-function findVin(text){const m=cleanVin(text).match(/[A-HJ-NPR-Z0-9]{17}/);return m?m[0]:null}
+const TR={A:1,B:2,C:3,D:4,E:5,F:6,G:7,H:8,J:1,K:2,L:3,M:4,N:5,P:7,R:9,S:2,T:3,U:4,V:5,W:6,X:7,Y:8,Z:9},WT=[8,7,6,5,4,3,2,10,0,9,8,7,6,5,4,3,2];
+function vinCheck(v){let s=0;for(let i=0;i<17;i++){const c=v[i],n=/\d/.test(c)?+c:TR[c];if(n===undefined)return false;s+=n*WT[i]}const r=s%11;return v[8]===(r===10?'X':String(r))}
+/* Renvoie {vin, sur} : sur = clé de contrôle valide (lecture certaine) */
+function findVin(text){
+  const toks=String(text).toUpperCase().split(/\s+/).map(cleanVin);
+  const exact=toks.filter(t=>/^[A-HJ-NPR-Z0-9]{17}$/.test(t));
+  const all=cleanVin(text),wins=[];
+  for(let i=0;i+17<=all.length;i++){const w=all.slice(i,i+17);if(/^[A-HJ-NPR-Z0-9]{17}$/.test(w))wins.push(w)}
+  const ok=[...exact,...wins].find(vinCheck);if(ok)return{vin:ok,sur:true};
+  if(exact.length)return{vin:exact[0],sur:false};
+  return wins.length?{vin:wins[wins.length-1],sur:false}:null;
+}
 function normImmat(v){const s=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return /^[A-Z]{2}\d{3}[A-Z]{2}$/.test(s)?fmtSiv(s):String(v||'').toUpperCase().trim()}
 function normVin(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
 
@@ -295,13 +308,19 @@ function grabBand(scaleTo){
   const el=$('cam').getBoundingClientRect(),b=$('band').getBoundingClientRect();
   const k=Math.max(el.width/vw,el.height/vh),ox=(vw*k-el.width)/2,oy=(vh*k-el.height)/2;
   const sx=(b.left-el.left+ox)/k,sy=(b.top-el.top+oy)/k,sw=b.width/k,sh=b.height/k;
-  const out=Math.min(1,scaleTo/sw)*1;work.width=Math.round(sw*out);work.height=Math.round(sh*out);
+  const out=Math.min(3,scaleTo/sw);work.width=Math.round(sw*out);work.height=Math.round(sh*out);
   wctx.drawImage(v,sx,sy,sw,sh,0,0,work.width,work.height);return work;
 }
 function boostContrast(c){
   const ctx=c.getContext('2d',{willReadFrequently:true}),img=ctx.getImageData(0,0,c.width,c.height),d=img.data;
-  let mn=255,mx=0;for(let i=0;i<d.length;i+=4){const g=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)|0;d[i]=g;if(g<mn)mn=g;if(g>mx)mx=g}
-  const r=Math.max(1,mx-mn);for(let i=0;i<d.length;i+=4){const g=((d[i]-mn)*255/r)|0;d[i]=d[i+1]=d[i+2]=g}
+  // Niveaux de gris, étirement du contraste (2e-98e centile) et inversion si texte clair sur fond sombre
+  const h=new Uint32Array(256),n=d.length/4;
+  for(let i=0;i<d.length;i+=4){const g=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)|0;d[i]=g;h[g]++}
+  let lo=0,hi=255,acc=0;for(let g=0;g<256;g++){acc+=h[g];if(acc>n*.02){lo=g;break}}
+  acc=0;for(let g=255;g>=0;g--){acc+=h[g];if(acc>n*.02){hi=g;break}}
+  let sum=0;for(let i=0;i<d.length;i+=4)sum+=d[i];
+  const inv=sum/n<(lo+hi)/2,r=Math.max(1,hi-lo);
+  for(let i=0;i<d.length;i+=4){let g=Math.max(0,Math.min(255,((d[i]-lo)*255/r)|0));if(inv)g=255-g;d[i]=d[i+1]=d[i+2]=g}
   ctx.putImageData(img,0,0);return c;
 }
 
@@ -334,7 +353,7 @@ async function getOcr(){
 }
 async function readText(){
   const w=await getOcr();if(!w||!running)return'';
-  const c=grabBand(1100);if(!c)return'';
+  const c=grabBand(2200);if(!c)return'';
   const {data}=await w.recognize(boostContrast(c));return data.text||'';
 }
 
@@ -346,21 +365,33 @@ function hit(field,value){
 }
 function confirmRead(v){if(v===lastRead)sameCount++;else{lastRead=v;sameCount=1}return sameCount>=2}
 
+let nRead=0;
+function dbg(raw,ms){nRead++;$('dbg').textContent=`Lecture n°${nRead} (${ms} ms) : ${String(raw).replace(/\s+/g,' ').trim().slice(0,40)||'(rien)'}`}
 async function loop(){
   while(running){
     if(paused||busy){await sleep(200);continue}
     busy=true;
     try{
+      const t0=performance.now();
       if(mode==='vin'){
         const c=grabBand(1400);
         const codes=c?await readBarcode(c):[];
         const vb=codes.map(vinFromBarcode).find(Boolean);
-        if(vb){hit('fVin',vb)}
-        else{const v=findVin(await readText());if(v&&confirmRead(v))hit('fVin',v)}
+        if(vb){dbg('code-barres '+vb,Math.round(performance.now()-t0));hit('fVin',vb)}
+        else{
+          const raw=await readText();dbg(raw,Math.round(performance.now()-t0));
+          const v=findVin(raw);
+          if(v&&(v.sur||confirmRead(v.vin)))hit('fVin',v.vin);
+          else if(!v){// VIN partiel (15-16 caractères) lu 3 fois à l'identique : pré-remplit, l'utilisateur complète
+            const part=(cleanVin(raw).match(/[A-HJ-NPR-Z0-9]{15,16}/)||[])[0];
+            if(part&&confirmRead(part)&&sameCount>=3){hit('fVin',part);camMsg(`VIN incomplet (${part.length}/17) : complète le caractère manquant`)}
+          }
+        }
       }else{
-        const p=findPlate(await readText());if(p&&confirmRead(p))hit('fImmat',p);
+        const raw=await readText();dbg(raw,Math.round(performance.now()-t0));
+        const p=findPlate(raw);if(p&&(p.sur||confirmRead(p.p)))hit('fImmat',p.p);
       }
-    }catch(e){console.warn(e)}
+    }catch(e){$('dbg').textContent='Erreur lecture : '+(e&&e.message||e)}
     busy=false;await sleep(120);
   }
 }
