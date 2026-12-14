@@ -35,10 +35,12 @@ label.f{display:block;font-weight:700;font-size:14px;margin:12px 0 5px}
 /* Scanner */
 .cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;touch-action:manipulation}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.band{position:absolute;left:7.5%;width:85%;top:50%;transform:translateY(-50%);border:3px solid var(--y);border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transition:border-color .15s}
+.band{position:absolute;left:7.5%;width:85%;height:22%;top:50%;transform:translateY(-50%);border:3px solid var(--y);border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transition:border-color .15s}
 .band.hit{border-color:#3ddc84}
 .camMsg{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#fff;font-size:14px;font-weight:600;text-shadow:0 1px 3px #000;padding:0 10px}
 .camOff{position:absolute;inset:0;display:grid;place-items:center;color:#ddd;text-align:center;padding:20px}
+.trigger{display:block;width:100%;min-height:88px;margin-top:10px;border-radius:16px;background:var(--y);color:var(--yi);font-size:20px;font-weight:800;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+.trigger.on{background:#3ddc84;color:#0b2a17}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:2px solid var(--con);border-radius:12px;overflow:hidden}
 .seg button{border-radius:0;background:transparent}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -96,12 +98,12 @@ td.mono{font-variant-numeric:tabular-nums;white-space:nowrap}
     <video id="video" playsinline muted></video>
     <div class="band hide" id="band"></div>
     <div class="camMsg" id="camMsg"></div>
-    <div class="camOff" id="camOff"><div><button class="pri" id="startBtn" type="button">Démarrer la caméra</button><div class="mute" style="color:#ccc;margin-top:8px">Vise la plaque ou le VIN dans le cadre jaune</div></div></div>
+    <div class="camOff" id="camOff"><div>La caméra s'allume quand tu appuies sur la gâchette.<br>Vise la plaque ou le VIN dans le cadre jaune.</div></div>
   </div>
+  <button id="trigger" class="trigger" type="button">Maintenir pour scanner</button>
   <div class="row" style="margin-top:8px">
-    <button id="readBtn" type="button" disabled>Relire</button>
     <button id="torchBtn" type="button" class="hide">Lampe</button>
-    <button id="stopBtn" type="button" class="ghost" disabled>Arrêter</button>
+    <button id="stopBtn" type="button" class="ghost" disabled>Couper la caméra</button>
   </div>
   <div class="mute" id="dbg" style="font-size:13px;margin-top:4px;overflow-wrap:anywhere"></div>
 
@@ -218,6 +220,7 @@ function openInv(id){
   $('vList').classList.add('hide');$('vInv').classList.remove('hide');$('backBtn').classList.remove('hide');
   $('title').textContent=cur.nom;$('zoneEdit').classList.add('hide');$('expMsg').textContent='';
   resetFiche();renderRows();
+  setTimeout(()=>{getOcr();zxReader()},300);
 }
 $('backBtn').onclick=showList;
 
@@ -271,39 +274,70 @@ $('fiche').addEventListener('submit',e=>{
 });
 
 /* ================= Caméra ================= */
-let stream=null,track=null,running=false,paused=false,mode='plate',busy=false,wake=null,lastRead='',sameCount=0,ocr=null,ocrLoading=null,audio=null,torchOn=false;
+let stream=null,track=null,running=false,paused=false,mode='plate',busy=false,wake=null,ocr=null,ocrLoading=null,audio=null,torchOn=false;
+let holding=false,looping=false,idleT=null;
+const IDLE_MS=30000;// caméra coupée après 30 s sans appui
 const work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
+const IDLE_MSG='Maintiens la gâchette pour scanner';
 
 function setMode(m){
   mode=m;$('mPlate').setAttribute('aria-pressed',m==='plate');$('mVin').setAttribute('aria-pressed',m==='vin');
-  $('band').style.height=m==='plate'?'22%':'26%';lastRead='';sameCount=0;resume();
+  $('band').style.height=m==='plate'?'22%':'26%';resume();
 }
 $('mPlate').onclick=()=>setMode('plate');$('mVin').onclick=()=>setMode('vin');
 function camMsg(t){$('camMsg').textContent=t}
-function resume(){paused=false;votes=[];$('band').classList.remove('hit');if(running)camMsg(mode==='plate'?'Vise la plaque dans le cadre':'Vise le code-barres ou le VIN dans le cadre')}
-$('readBtn').onclick=resume;
+const SCAN_MSG=()=>mode==='plate'?'Vise la plaque dans le cadre':'Vise le code-barres ou le VIN dans le cadre';
+function resume(){paused=false;votes=[];$('band').classList.remove('hit');if(running)camMsg(holding?SCAN_MSG():IDLE_MSG)}
 
 async function startCam(){
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camMsg('');status('Caméra non disponible : ouvre l\'appli en https dans Safari ou Chrome.','bad');return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status('Caméra non disponible : ouvre l\'appli en https dans Safari ou Chrome.','bad');return false}
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
-  }catch(e){status('Accès caméra refusé. Autorise-le dans les réglages du navigateur.','bad');return}
+  }catch(e){status('Accès caméra refusé. Autorise-le dans les réglages du navigateur.','bad');return false}
   track=stream.getVideoTracks()[0];
-  const v=$('video');v.srcObject=stream;await v.play().catch(()=>{});
-  running=true;$('camOff').classList.add('hide');$('band').classList.remove('hide');
-  $('readBtn').disabled=false;$('stopBtn').disabled=false;
+  $('video').srcObject=stream;
+  running=true;$('camOff').classList.add('hide');$('band').classList.remove('hide');$('stopBtn').disabled=false;
   try{const caps=track.getCapabilities?track.getCapabilities():{};$('torchBtn').classList.toggle('hide',!caps.torch)}catch(e){}
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
-  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
-  setMode(mode);loop();
+  return true;
 }
 function stopCam(){
-  running=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;torchOn=false;
+  holding=false;running=false;clearTimeout(idleT);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;torchOn=false;
   $('camOff').classList.remove('hide');$('band').classList.add('hide');camMsg('');
-  $('readBtn').disabled=true;$('stopBtn').disabled=true;$('torchBtn').classList.add('hide');
+  $('stopBtn').disabled=true;$('torchBtn').classList.add('hide');setTrigger(false);
   try{wake&&wake.release()}catch(e){}wake=null;
 }
-$('startBtn').onclick=startCam;$('stopBtn').onclick=stopCam;
+$('stopBtn').onclick=stopCam;
+
+/* ---- Gâchette : la caméra n'analyse que tant que le bouton est maintenu ---- */
+function setTrigger(on,label){const t=$('trigger');t.classList.toggle('on',on);t.textContent=label||(on?'Scan en cours… relâche pour arrêter':'Maintenir pour scanner')}
+function freeze(){// fige l'image et met le capteur au repos
+  try{$('video').pause()}catch(e){}if(track)track.enabled=false;
+  clearTimeout(idleT);idleT=setTimeout(()=>{if(!holding&&running)stopCam()},IDLE_MS);
+}
+async function press(e){
+  if(e){e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}}
+  if(holding)return;holding=true;clearTimeout(idleT);setTrigger(true);
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume&&audio.resume()}catch(_){}
+  if(!running&&!(await startCam())){holding=false;setTrigger(false);return}
+  if(!holding){freeze();return}// relâché pendant le démarrage
+  track.enabled=true;await $('video').play().catch(()=>{});
+  paused=false;votes=[];$('band').classList.remove('hit');
+  camMsg(ocr?SCAN_MSG():'Chargement du lecteur… (une seule fois)');
+  if(!looping)loop();
+}
+function release(){
+  if(!holding)return;holding=false;
+  if(!$('band').classList.contains('hit')){camMsg(IDLE_MSG);setTrigger(false)}
+  else setTrigger(false);
+  if(running)freeze();
+}
+const trg=$('trigger');
+trg.addEventListener('pointerdown',press);
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>trg.addEventListener(ev,release));
+trg.addEventListener('contextmenu',e=>e.preventDefault());
+trg.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});
+trg.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')release()});
 $('torchBtn').onclick=async()=>{try{torchOn=!torchOn;await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){torchOn=false}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stopCam()});
 
@@ -386,8 +420,8 @@ async function readText(sub){
 }
 
 function hit(field,value){
-  $(field).value=value;check();paused=true;$('band').classList.add('hit');
-  camMsg(`Lu : ${value} · vérifie puis valide (ou « Relire »)`);
+  $(field).value=value;check();paused=true;$('band').classList.add('hit');freeze();
+  camMsg(`Lu : ${value} · vérifie puis valide`);setTrigger(holding,holding?'Lu ! Tu peux relâcher':undefined);
   try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}
   try{if(audio){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=1200;g.gain.value=.08;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.09)}}catch(e){}
 }
@@ -398,8 +432,9 @@ function vote(v,need){votes.push(v);if(votes.length>6)votes.shift();return votes
 let nRead=0;
 function dbg(raw,ms){nRead++;$('dbg').textContent=`Lecture n°${nRead} (${ms} ms) : ${String(raw).replace(/\s+/g,' ').trim().slice(0,40)||'(rien)'}`}
 async function loop(){
-  while(running){
-    if(paused||busy){await sleep(200);continue}
+  looping=true;
+  while(running&&holding&&!paused){
+    if(busy){await sleep(100);continue}
     busy=true;
     try{
       const t0=performance.now();
@@ -421,6 +456,7 @@ async function loop(){
     }catch(e){$('dbg').textContent='Erreur lecture : '+(e&&e.message||e)}
     busy=false;await sleep(120);
   }
+  looping=false;
 }
 
 /* ================= Export ================= */
