@@ -4,78 +4,72 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Inventaire véhicules</title>
-<meta name="theme-color" content="#ffe600">
+<meta name="theme-color" content="#22516A">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f1f1ee);--mute:light-dark(#5b5b57,#a9a9a3);--con:light-dark(#d8d8d4,#2c2c2a);--card:light-dark(#f3f3f0,#232321);--y:#ffe600;--yi:#111;--bad:light-dark(#b3261e,#ff8a80);--ok:light-dark(#1d6b35,#7fd49a)}
+/* DA Groupe Guyot : bleu nuit #183950, bleu pétrole #22516A, or #F3C653 */
+:root{color-scheme:light;--navy:#183950;--petrol:#22516A;--gold:#F3C653;--bg:#F4F6F8;--card:#fff;--line:#D5DEE5;--mute:#4A6275;--bad:#B3261E;--ok:#1d6b35;--hit:#3DDC84}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.wrap{max-width:640px;margin:0 auto;padding:14px 14px 60px}
-h1{font-size:26px;line-height:1.1;margin:0;font-weight:800}
-h2{font-size:19px;margin:24px 0 10px}
+body{margin:0;background:var(--bg);color:var(--navy);font:16px/1.45 "Fira Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+.wrap{max-width:640px;margin:0 auto;padding:12px 16px 60px}
+h2{font-size:17px;margin:22px 0 10px;font-weight:700}
 .mute{color:var(--mute);font-size:14px}
-button{font:inherit;font-weight:700;border:0;border-radius:10px;min-height:44px;padding:10px 14px;cursor:pointer;background:var(--con);color:var(--ink)}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;min-height:44px;padding:10px 14px;cursor:pointer;background:#fff;color:var(--petrol);border:1.5px solid var(--line)}
 button:disabled{opacity:.5}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--y);outline-offset:2px}
-.pri{background:var(--y);color:var(--yi)}.ghost{background:transparent;border:2px solid var(--con)}
-input,textarea{font:inherit;font-size:16px;width:100%;padding:11px 12px;border:2px solid var(--con);border-radius:10px;background:var(--bg);color:var(--ink)}
-label.f{display:block;font-weight:700;font-size:14px;margin:12px 0 5px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+.ghost{background:transparent}
+input,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--navy)}
+label.f{display:block;font-weight:700;font-size:12px;color:var(--mute);margin:12px 0 4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .hide{display:none!important}
-.card{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
+.card{background:var(--card);border:1px solid #DCE3E9;border-radius:14px;padding:14px;margin:12px 0}
 .msg{font-size:14px;margin-top:6px;min-height:1.2em}.bad{color:var(--bad)}.ok{color:var(--ok)}
-.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.inv{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px;background:var(--card);border-radius:12px;margin-bottom:8px}
-.inv .open{flex:1;text-align:left;background:transparent;padding:0;min-height:0}
-.inv b{font-size:17px;display:block}
-/* Scanner */
-.cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;touch-action:manipulation}
-.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.band{position:absolute;left:7.5%;width:85%;height:22%;top:50%;transform:translateY(-50%);border:3px solid var(--y);border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transition:border-color .15s}
-.band.hit{border-color:#3ddc84}
-.camMsg{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#fff;font-size:14px;font-weight:600;text-shadow:0 1px 3px #000;padding:0 10px}
-.camOff{position:absolute;inset:0;display:grid;place-items:center;color:#ddd;text-align:center;padding:20px}
-.trigger{display:block;width:100%;min-height:88px;margin-top:10px;border-radius:16px;background:var(--y);color:var(--yi);font-size:20px;font-weight:800;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
-.trigger.on{background:#3ddc84;color:#0b2a17}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:2px solid var(--con);border-radius:12px;overflow:hidden}
-.seg button{border-radius:0;background:transparent}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{background:var(--bg);border:2px solid var(--con);font-weight:600}
-.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.count{font-size:40px;font-weight:800;line-height:1}
-.fld{display:grid;grid-template-columns:1fr auto;gap:6px}
-.fld button{min-width:44px;padding:0 10px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{text-align:left;font-size:13px;color:var(--mute);border-bottom:2px solid var(--con);padding:6px 4px}
-td{border-bottom:1px solid var(--con);padding:8px 4px;vertical-align:top}
-td.mono{font-variant-numeric:tabular-nums;white-space:nowrap}
-.del{min-height:36px;padding:4px 10px;background:transparent;color:var(--bad)}
-@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--con)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
+
+<style>
+.hdr{background:var(--petrol);border-bottom:4px solid var(--gold);padding:calc(12px + env(safe-area-inset-top)) 16px 12px;color:#fff}
+.hdr .in{max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hdr .l{display:flex;align-items:center;gap:10px;min-width:0}
+.hdr .k{font-size:11px;letter-spacing:.08em;color:var(--gold);font-weight:700}
+.hdr h1{margin:0;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr .back{width:38px;min-height:38px;height:38px;padding:0;border-radius:9px;border:1.5px solid rgba(255,255,255,.35);background:transparent;color:#fff;display:grid;place-items:center;flex:none}
+.hdr .n{text-align:right;flex:none}.hdr .n b{display:block;font-size:24px;font-weight:800;line-height:1}.hdr .n span{font-size:11px;opacity:.85}
+</style>
+<header class="hdr"><div class="in">
+  <div class="l">
+    <button id="backBtn" class="back hide" type="button" aria-label="Retour aux inventaires"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div style="min-width:0"><div class="k">GROUPE GUYOT · INVENTAIRE</div><h1 id="title">Inventaire véhicules</h1></div>
+  </div>
+  <div class="n hide" id="hdrCount"><b id="cnt">0</b><span>véhicules</span></div>
+</div></header>
+
 <div class="wrap">
-<header class="top">
-  <h1 id="title">Inventaire véhicules</h1>
-  <button id="backBtn" class="ghost hide" type="button">← Inventaires</button>
-</header>
 <div class="msg" id="status"></div>
 
 <!-- ===== Liste des inventaires ===== -->
+<style>
+.inv{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px;background:#fff;border:1px solid #DCE3E9;border-radius:12px;margin-bottom:8px}
+.inv .open{flex:1;text-align:left;background:transparent;border:0;padding:0;min-height:0;color:var(--navy)}
+.inv b{font-size:17px;display:block}
+</style>
 <section id="vList">
-  <h2>Nouvel inventaire</h2>
-  <form id="newForm">
+  <form id="newForm" class="card">
+    <h2 style="margin:0 0 4px">Nouvel inventaire</h2>
     <label class="f" for="nNom">Nom de l'inventaire (= nom du fichier Excel)</label>
-    <input id="nNom" required placeholder="Ex. Inventaire Dijon décembre 2026" autocomplete="off">
+    <input id="nNom" required placeholder="Ex. Inventaire VO Dijon décembre 2026" autocomplete="off">
     <label class="f" for="nZones">Zones, une par ligne</label>
-    <textarea id="nZones" rows="5" placeholder="Parc VO&#10;Showroom&#10;Atelier&#10;Parking arrière"></textarea>
-    <div class="row" style="margin-top:12px"><button class="pri" type="submit">Créer et démarrer</button></div>
+    <textarea id="nZones" rows="4" placeholder="Parc VO&#10;Showroom&#10;Atelier&#10;Parking arrière"></textarea>
+    <button class="pri" type="submit" style="width:100%;margin-top:12px">Créer et démarrer</button>
   </form>
   <h2>Inventaires sur ce téléphone</h2>
   <div id="invList"></div>
@@ -83,14 +77,44 @@ td.mono{font-variant-numeric:tabular-nums;white-space:nowrap}
 </section>
 
 <!-- ===== Inventaire ouvert ===== -->
+<style>
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:3px}
+.seg button{height:40px;min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--petrol);font-weight:600;padding:0}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff;font-weight:700}
+.cam{position:relative;background:#1b252c;border-radius:14px;overflow:hidden;aspect-ratio:4/3;margin-top:10px;touch-action:manipulation}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.band{position:absolute;left:7.5%;width:85%;height:22%;top:50%;transform:translateY(-50%);border:3px solid var(--gold);border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transition:border-color .15s}
+.band.hit{border-color:var(--hit)}
+.camMsg{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#fff;font-size:14px;font-weight:600;text-shadow:0 1px 3px #000;padding:0 10px}
+.camOff{position:absolute;inset:0;display:grid;place-items:center;color:#d5dee5;text-align:center;padding:20px;font-size:15px}
+.scanRow{display:flex;gap:8px;margin-top:10px}
+.trigger{flex:1;min-height:76px;border:0;border-radius:14px;background:var(--gold);color:var(--navy);font-size:19px;font-weight:800;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+.trigger.on{background:var(--hit);color:#0b2a17}
+.flash{width:76px;min-height:76px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--mute);font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;flex:none}
+.flash svg{fill:none;stroke:var(--mute)}
+.flash[aria-pressed=true]{border-color:var(--gold);color:var(--navy)}
+.flash[aria-pressed=true] svg{fill:var(--gold);stroke:var(--navy)}
+.acts{display:flex;gap:8px;margin-top:10px}
+.acts .pri{flex:1;min-height:52px;font-size:16px}
+.acts .delb{width:130px;min-height:52px;border-color:var(--bad);color:var(--bad);font-weight:600}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.two input{height:46px;font-size:17px;font-weight:700}
+.two input.got{border-color:var(--hit);background:#F2FBF6}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;height:36px;padding:0 14px;border-radius:18px;font-weight:600;font-size:14px}
+.chip[aria-pressed=true]{background:var(--petrol);color:#fff;border-color:var(--petrol)}
+.chip.oth{border-style:dashed;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:1px solid #DCE3E9;border-radius:12px;overflow:hidden}
+th{text-align:left;font-size:12px;color:var(--mute);border-bottom:1.5px solid var(--line);padding:8px 10px;font-weight:700}
+td{border-bottom:1px solid #EDF1F4;padding:9px 10px;vertical-align:top}
+td.mono{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+.del{min-height:34px;padding:2px 10px;background:transparent;border:0;color:var(--bad)}
+details{margin-top:18px;font-size:13px;color:var(--mute)}
+summary{cursor:pointer;font-weight:600;color:var(--petrol);min-height:32px}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 10px;border-bottom:1px solid #EDF1F4}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.5em}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute);font-size:12px;font-weight:400}.stack td:empty{display:none}}
+</style>
 <section id="vInv" class="hide">
-  <div class="row" style="justify-content:space-between;margin-top:8px">
-    <div><div class="count" id="cnt">0</div><div class="mute">véhicules saisis</div></div>
-    <div class="row"><button id="shareBtn" class="hide" type="button">Partager</button><button id="expBtn" class="pri" type="button">Exporter Excel</button></div>
-  </div>
-  <div class="msg" id="expMsg"></div>
-
-  <div class="seg" role="group" aria-label="Que scanner" style="margin:10px 0">
+  <div class="seg" role="group" aria-label="Que scanner">
     <button type="button" id="mPlate" aria-pressed="true">Plaque</button>
     <button type="button" id="mVin" aria-pressed="false">VIN</button>
   </div>
@@ -98,38 +122,52 @@ td.mono{font-variant-numeric:tabular-nums;white-space:nowrap}
     <video id="video" playsinline muted></video>
     <div class="band hide" id="band"></div>
     <div class="camMsg" id="camMsg"></div>
-    <div class="camOff" id="camOff"><div>La caméra s'allume quand tu appuies sur la gâchette.<br>Vise la plaque ou le VIN dans le cadre jaune.</div></div>
+    <div class="camOff" id="camOff"><div>La caméra s'allume quand tu appuies sur la gâchette.<br>Vise la plaque ou le VIN dans le cadre.</div></div>
   </div>
-  <button id="trigger" class="trigger" type="button">Maintenir pour scanner</button>
-  <div class="row" style="margin-top:8px">
-    <button id="torchBtn" type="button" class="hide" aria-pressed="true">Flash plaques : activé</button>
-    <button id="stopBtn" type="button" class="ghost" disabled>Couper la caméra</button>
+  <div class="scanRow">
+    <button id="trigger" class="trigger" type="button">Maintenir pour scanner</button>
+    <button id="torchBtn" class="flash" type="button" aria-pressed="true" aria-label="Flash en mode Plaque : oui"><svg width="24" height="24" viewBox="0 0 24 24" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg><span id="torchTxt">Flash oui</span></button>
   </div>
-  <div class="mute" id="dbg" style="font-size:13px;margin-top:4px;overflow-wrap:anywhere"></div>
 
-  <form id="fiche" class="card">
-    <label class="f" for="fImmat">Immatriculation</label>
-    <div class="fld"><input id="fImmat" autocomplete="off" autocapitalize="characters" placeholder="AA-123-AA"><button type="button" data-clear="fImmat" aria-label="Effacer">×</button></div>
-    <label class="f" for="fVin">VIN (8 derniers caractères)</label>
-    <div class="fld"><input id="fVin" autocomplete="off" autocapitalize="characters" placeholder="Ex. RG048961"><button type="button" data-clear="fVin" aria-label="Effacer">×</button></div>
-    <div class="msg bad" id="chkMsg"></div>
-    <label class="f">Zone</label>
-    <div class="chips" id="chips"></div>
-    <input id="fAutre" class="hide" style="margin-top:8px" placeholder="Préciser la zone" autocomplete="off">
-    <label class="f" for="fCom">Commentaire (facultatif)</label>
-    <input id="fCom" autocomplete="off">
-    <div class="row" style="margin-top:14px"><button class="pri" type="submit" style="flex:1">Valider la ligne</button><button type="button" id="resetBtn">Vider</button></div>
+  <form id="fiche">
+    <div class="acts">
+      <button class="pri" type="submit">Valider la ligne</button>
+      <button type="button" id="resetBtn" class="delb">Supprimer</button>
+    </div>
+    <div class="card">
+      <div class="two">
+        <div><label class="f" for="fImmat" style="margin-top:0">Immatriculation</label><input id="fImmat" autocomplete="off" autocapitalize="characters" placeholder="AA-123-AA"></div>
+        <div><label class="f" for="fVin" style="margin-top:0">VIN (8 derniers)</label><input id="fVin" autocomplete="off" autocapitalize="characters" placeholder="Ex. RG048961"></div>
+      </div>
+      <div class="msg bad" id="chkMsg"></div>
+      <label class="f" style="margin-top:4px">Zone</label>
+      <div class="chips" id="chips"></div>
+      <input id="fAutre" class="hide" style="margin-top:8px" placeholder="Préciser la zone" autocomplete="off">
+      <label class="f" for="fCom">Commentaire (facultatif)</label>
+      <input id="fCom" autocomplete="off">
+    </div>
   </form>
 
-  <div class="row" style="justify-content:space-between"><h2>Lignes saisies</h2><button id="zoneBtn" type="button">Modifier les zones</button></div>
+  <div class="row" style="justify-content:space-between;margin-top:18px">
+    <h2 style="margin:0">Lignes saisies</h2>
+    <div class="row"><button id="shareBtn" class="hide" type="button" style="min-height:38px;padding:6px 12px">Partager</button><button id="expBtn" type="button" style="min-height:38px;padding:6px 12px;border-color:var(--petrol)">Exporter Excel</button></div>
+  </div>
+  <div class="msg" id="expMsg"></div>
+  <table class="stack"><thead><tr><th>Zone</th><th>Immat</th><th>VIN (8)</th><th>Heure</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  <p class="mute" id="empty">Aucun véhicule pour l'instant.</p>
+
+  <div class="row" style="margin-top:14px"><button id="zoneBtn" type="button">Modifier les zones</button></div>
   <div id="zoneEdit" class="card hide">
-    <label class="f" for="zEdit">Zones, une par ligne</label>
+    <label class="f" for="zEdit" style="margin-top:0">Zones, une par ligne</label>
     <textarea id="zEdit" rows="5"></textarea>
     <div class="row" style="margin-top:10px"><button id="zSave" class="pri" type="button">Enregistrer</button><button id="zCancel" type="button">Annuler</button></div>
   </div>
-  <table class="stack"><thead><tr><th>Zone</th><th>Immat</th><th>VIN (8)</th><th>Heure</th><th></th></tr></thead><tbody id="rows"></tbody></table>
-  <p class="mute" id="empty">Aucun véhicule pour l'instant.</p>
-  <div class="row" style="margin-top:24px"><button id="delInv" type="button" class="ghost" style="color:var(--bad)">Supprimer cet inventaire</button></div>
+
+  <details>
+    <summary>Détails techniques</summary>
+    <div id="dbg" style="margin:6px 0;overflow-wrap:anywhere"></div>
+    <div class="row"><button id="stopBtn" type="button" disabled>Couper la caméra</button><button id="delInv" type="button" style="color:var(--bad);border-color:var(--bad)">Supprimer cet inventaire</button></div>
+  </details>
 </section>
 </div>
 
@@ -206,19 +244,19 @@ function check(){
   if(dup)m.push(`Déjà saisi (zone ${dup.zone}, ${dup.heure})`);
   $('chkMsg').textContent=m.join(' · ');
 }
-$('fImmat').addEventListener('input',check);$('fVin').addEventListener('input',check);
+$('fImmat').addEventListener('input',()=>{$('fImmat').classList.remove('got');check()});$('fVin').addEventListener('input',()=>{$('fVin').classList.remove('got');check()});
 document.querySelectorAll('[data-clear]').forEach(b=>b.onclick=()=>{$(b.dataset.clear).value='';check();resume()});
 
 /* ================= Vues ================= */
 function showList(){
   stopCam();cur=null;
   $('vList').classList.remove('hide');$('vInv').classList.add('hide');$('backBtn').classList.add('hide');
-  $('title').textContent='Inventaire véhicules';renderInvs();
+  $('title').textContent='Inventaire véhicules';$('hdrCount').classList.add('hide');renderInvs();
 }
 function openInv(id){
   cur=store.invs.find(i=>i.id===id);if(!cur)return;
   $('vList').classList.add('hide');$('vInv').classList.remove('hide');$('backBtn').classList.remove('hide');
-  $('title').textContent=cur.nom;$('zoneEdit').classList.add('hide');$('expMsg').textContent='';
+  $('title').textContent=cur.nom;$('hdrCount').classList.remove('hide');$('zoneEdit').classList.add('hide');$('expMsg').textContent='';
   resetFiche();renderRows();
   setTimeout(()=>{getVinRec();zxReader()},300);
 }
@@ -255,11 +293,11 @@ $('zSave').onclick=()=>{cur.zones=parseZones($('zEdit').value);save();$('zoneEdi
 function renderChips(){
   const z=cur.zones;
   if(zoneSel===null||(zoneSel!=='__autre'&&!z.includes(zoneSel)))zoneSel=z.includes(lastZone)?lastZone:(z[0]??'__autre');
-  $('chips').innerHTML=z.map(n=>`<button type="button" class="chip" data-z="${esc(n)}" aria-pressed="${n===zoneSel}">${esc(n)}</button>`).join('')+`<button type="button" class="chip" data-z="__autre" aria-pressed="${zoneSel==='__autre'}">Autre (à préciser)</button>`;
+  $('chips').innerHTML=z.map(n=>`<button type="button" class="chip" data-z="${esc(n)}" aria-pressed="${n===zoneSel}">${esc(n)}</button>`).join('')+`<button type="button" class="chip oth" data-z="__autre" aria-pressed="${zoneSel==='__autre'}">Autre (à préciser)</button>`;
   $('chips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{zoneSel=c.dataset.z;renderChips();if(zoneSel==='__autre')$('fAutre').focus()});
   $('fAutre').classList.toggle('hide',zoneSel!=='__autre');
 }
-function resetFiche(){$('fImmat').value='';$('fVin').value='';$('fCom').value='';$('fAutre').value='';$('chkMsg').textContent='';zoneSel=null;renderChips();resume()}
+function resetFiche(){$('fImmat').value='';$('fVin').value='';$('fImmat').classList.remove('got');$('fVin').classList.remove('got');$('fCom').value='';$('fAutre').value='';$('chkMsg').textContent='';zoneSel=null;renderChips();resume()}
 $('resetBtn').onclick=resetFiche;
 $('fiche').addEventListener('submit',e=>{
   e.preventDefault();
@@ -270,7 +308,7 @@ $('fiche').addEventListener('submit',e=>{
   const d=nowParts();
   cur.rows.push({id:rid(),zone,immat,vin,commentaire:$('fCom').value.trim(),date:d.date,heure:d.heure,ts:d.ts});
   save();lastZone=zone;renderRows();status(`Enregistré : ${immat||vin} · ${zone}`,'ok');
-  resetFiche();setMode('plate');
+  resetFiche();
 });
 
 /* ================= Caméra ================= */
@@ -282,7 +320,7 @@ const IDLE_MSG='Maintiens la gâchette pour scanner';
 
 function setMode(m){
   mode=m;$('mPlate').setAttribute('aria-pressed',m==='plate');$('mVin').setAttribute('aria-pressed',m==='vin');
-  $('band').style.height=m==='plate'?'22%':'26%';resume();
+  $('band').style.height=m==='plate'?'22%':'26%';resume();renderFlash();
 }
 $('mPlate').onclick=()=>setMode('plate');$('mVin').onclick=()=>setMode('vin');
 function camMsg(t){$('camMsg').textContent=t}
@@ -297,14 +335,14 @@ async function startCam(){
   track=stream.getVideoTracks()[0];
   $('video').srcObject=stream;
   running=true;$('camOff').classList.add('hide');$('band').classList.remove('hide');$('stopBtn').disabled=false;
-  try{const caps=track.getCapabilities?track.getCapabilities():{};$('torchBtn').classList.toggle('hide',!caps.torch)}catch(e){}
+  try{const caps=track.getCapabilities?track.getCapabilities():{};hasTorch=!!caps.torch;try{localStorage.setItem('invTorch',hasTorch?'1':'0')}catch(_){}renderFlash()}catch(e){}
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
   return true;
 }
 function stopCam(){
   holding=false;running=false;clearTimeout(idleT);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;track=null;torchOn=false;
   $('camOff').classList.remove('hide');$('band').classList.add('hide');camMsg('');
-  $('stopBtn').disabled=true;$('torchBtn').classList.add('hide');setTrigger(false);
+  $('stopBtn').disabled=true;setTrigger(false);
   try{wake&&wake.release()}catch(e){}wake=null;
 }
 $('stopBtn').onclick=stopCam;
@@ -322,7 +360,7 @@ async function press(e){
   if(!running&&!(await startCam())){holding=false;setTrigger(false);return}
   if(!holding){freeze();return}// relâché pendant le démarrage
   track.enabled=true;await $('video').play().catch(()=>{});
-  setTorch(mode==='plate'&&autoFlash);
+  setTorch(!!flashPref[mode]);
   paused=false;votes=[];reads8=[];$('band').classList.remove('hit');
   camMsg(vinSess||ocr?SCAN_MSG():'Chargement du lecteur… (une seule fois, ~20 Mo)');
   if(!looping)loop();
@@ -340,14 +378,18 @@ trg.addEventListener('contextmenu',e=>e.preventDefault());
 trg.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});
 trg.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')release()});
 /* Flash automatique : allumé pendant l'appui en mode Plaque (plaque réfléchissante), jamais en mode VIN (reflets sur le pare-brise) */
-let autoFlash=true;try{autoFlash=localStorage.getItem('invFlash')!=='0'}catch(e){}
-function renderFlash(){$('torchBtn').textContent='Flash plaques : '+(autoFlash?'activé':'désactivé');$('torchBtn').setAttribute('aria-pressed',autoFlash)}
+let flashPref={plate:true,vin:false},hasTorch=false;
+try{Object.assign(flashPref,JSON.parse(localStorage.getItem('invFlash2')||'{}'));hasTorch=localStorage.getItem('invTorch')==='1'}catch(e){}
+function renderFlash(){
+  const on=!!flashPref[mode];$('torchTxt').textContent='Flash '+(on?'oui':'non');$('torchBtn').setAttribute('aria-pressed',on);
+  $('torchBtn').setAttribute('aria-label',`Flash en mode ${mode==='plate'?'Plaque':'VIN'} : ${on?'oui':'non'}`);$('torchBtn').classList.toggle('hide',!hasTorch);
+}
 function setTorch(on){
   if(!track||torchOn===on)return;
   try{const caps=track.getCapabilities?track.getCapabilities():{};if(!caps.torch)return}catch(e){return}
   torchOn=on;track.applyConstraints({advanced:[{torch:on}]}).catch(()=>{torchOn=false});
 }
-$('torchBtn').onclick=()=>{autoFlash=!autoFlash;try{localStorage.setItem('invFlash',autoFlash?'1':'0')}catch(e){}renderFlash();if(holding)setTorch(mode==='plate'&&autoFlash)};
+$('torchBtn').onclick=()=>{flashPref[mode]=!flashPref[mode];try{localStorage.setItem('invFlash2',JSON.stringify(flashPref))}catch(e){}renderFlash();if(holding)setTorch(flashPref[mode])};
 renderFlash();
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stopCam()});
 
@@ -487,7 +529,7 @@ async function readText(sub){
 }
 
 function hit(field,value){
-  $(field).value=value;check();paused=true;$('band').classList.add('hit');freeze();
+  $(field).value=value;$(field).classList.add('got');check();paused=true;$('band').classList.add('hit');freeze();
   camMsg(`Lu : ${value} · vérifie puis valide`);setTrigger(holding,holding?'Lu ! Tu peux relâcher':undefined);
   try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}
   try{if(audio){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=1200;g.gain.value=.08;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.09)}}catch(e){}
