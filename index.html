@@ -9,6 +9,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -16,7 +17,8 @@
 /* DA Groupe Guyot : bleu nuit #183950, bleu pétrole #22516A, or #F3C653 */
 :root{color-scheme:light;--navy:#183950;--petrol:#22516A;--gold:#F3C653;--bg:#F4F6F8;--card:#fff;--line:#D5DEE5;--mute:#4A6275;--bad:#B3261E;--ok:#1d6b35;--hit:#3DDC84}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--navy);font:16px/1.45 "Fira Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+html{background:var(--petrol)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--navy);font:16px/1.45 "Fira Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
 .wrap{max-width:640px;margin:0 auto;padding:12px 16px 60px}
 h2{font-size:17px;margin:22px 0 10px;font-weight:700}
 .mute{color:var(--mute);font-size:14px}
@@ -37,7 +39,7 @@ label.f{display:block;font-weight:700;font-size:12px;color:var(--mute);margin:12
 <body>
 
 <style>
-.hdr{background:var(--petrol);border-bottom:4px solid var(--gold);padding:calc(12px + env(safe-area-inset-top)) 16px 12px;color:#fff}
+.hdr{position:sticky;top:0;z-index:5;background:var(--petrol);border-bottom:4px solid var(--gold);padding:calc(12px + env(safe-area-inset-top)) 16px 12px;color:#fff}
 .hdr .in{max-width:640px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .hdr .l{display:flex;align-items:center;gap:10px;min-width:0}
 .hdr .k{font-size:11px;letter-spacing:.08em;color:var(--gold);font-weight:700}
@@ -109,7 +111,16 @@ table{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border:
 th{text-align:left;font-size:12px;color:var(--mute);border-bottom:1.5px solid var(--line);padding:8px 10px;font-weight:700}
 td{border-bottom:1px solid #EDF1F4;padding:9px 10px;vertical-align:top}
 td.mono{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
-.del{min-height:34px;padding:2px 10px;background:transparent;border:0;color:var(--bad)}
+.del{min-height:36px;min-width:36px;padding:0 4px;background:transparent;border:0;color:var(--bad);font-size:18px}
+.lnk{min-height:32px;padding:2px 4px;border:0;background:transparent;color:var(--petrol);font-size:13px;font-weight:700;text-decoration:underline}
+.lst{background:#fff;border:1px solid #DCE3E9;border-radius:12px;margin-top:8px;overflow:hidden}
+.ln{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) 44px 36px;gap:6px;align-items:center;padding:4px 6px 4px 12px;border-top:1px solid #EDF1F4;font-size:14px}
+.ln:first-child{border-top:0}
+.ln b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.ln span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
+.ln .v{color:var(--navy);font-weight:600;font-variant-numeric:tabular-nums}
+.ln.hd{font-size:11px;font-weight:700;padding-top:8px;padding-bottom:6px;background:#F7F9FA}
+.lst:has(#rows:empty){display:none}
 details{margin-top:18px;font-size:13px;color:var(--mute)}
 summary{cursor:pointer;font-weight:600;color:var(--petrol);min-height:32px}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 10px;border-bottom:1px solid #EDF1F4}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.5em}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute);font-size:12px;font-weight:400}.stack td:empty{display:none}}
@@ -142,8 +153,12 @@ summary{cursor:pointer;font-weight:600;color:var(--petrol);min-height:32px}
         <div><label class="f" for="fVin" style="margin-top:0">VIN (8 derniers)</label><input id="fVin" autocomplete="off" autocapitalize="characters" placeholder="Ex. RG048961"></div>
       </div>
       <div class="msg bad" id="chkMsg"></div>
-      <label class="f" style="margin-top:4px">Zone</label>
-      <div class="chips" id="chips"></div>
+      <div class="row" style="justify-content:space-between;margin-top:4px"><label class="f" style="margin:0">Zone</label><button id="zoneBtn" type="button" class="lnk">Modifier les zones</button></div>
+      <div id="zoneEdit" class="hide" style="margin:6px 0 10px">
+        <textarea id="zEdit" rows="4" aria-label="Zones, une par ligne"></textarea>
+        <div class="row" style="margin-top:8px"><button id="zSave" class="pri" type="button">Enregistrer</button><button id="zCancel" type="button">Annuler</button></div>
+      </div>
+      <div class="chips" id="chips" style="margin-top:6px"></div>
       <input id="fAutre" class="hide" style="margin-top:8px" placeholder="Préciser la zone" autocomplete="off">
       <label class="f" for="fCom">Commentaire (facultatif)</label>
       <input id="fCom" autocomplete="off">
@@ -155,15 +170,10 @@ summary{cursor:pointer;font-weight:600;color:var(--petrol);min-height:32px}
     <div class="row"><button id="shareBtn" class="hide" type="button" style="min-height:38px;padding:6px 12px">Partager</button><button id="expBtn" type="button" style="min-height:38px;padding:6px 12px;border-color:var(--petrol)">Exporter Excel</button></div>
   </div>
   <div class="msg" id="expMsg"></div>
-  <table class="stack"><thead><tr><th>Zone</th><th>Immat</th><th>VIN (8)</th><th>Heure</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  <div class="lst" id="lst"><div class="ln hd" aria-hidden="true"><span>Immat</span><span>VIN (8)</span><span>Zone</span><span>Heure</span><span></span></div><div id="rows"></div></div>
+  <button id="moreBtn" type="button" class="hide" style="width:100%;margin-top:8px"></button>
   <p class="mute" id="empty">Aucun véhicule pour l'instant.</p>
 
-  <div class="row" style="margin-top:14px"><button id="zoneBtn" type="button">Modifier les zones</button></div>
-  <div id="zoneEdit" class="card hide">
-    <label class="f" for="zEdit" style="margin-top:0">Zones, une par ligne</label>
-    <textarea id="zEdit" rows="5"></textarea>
-    <div class="row" style="margin-top:10px"><button id="zSave" class="pri" type="button">Enregistrer</button><button id="zCancel" type="button">Annuler</button></div>
-  </div>
 
   <details>
     <summary>Détails techniques</summary>
@@ -259,7 +269,7 @@ function openInv(id){
   cur=store.invs.find(i=>i.id===id);if(!cur)return;
   $('vList').classList.add('hide');$('vInv').classList.remove('hide');$('backBtn').classList.remove('hide');
   $('title').textContent=cur.nom;$('hdrCount').classList.remove('hide');$('zoneEdit').classList.add('hide');$('expMsg').textContent='';
-  resetFiche();renderRows();
+  showAll=false;resetFiche();renderRows();
   setTimeout(()=>{getVinRec();zxReader()},300);
 }
 $('backBtn').onclick=showList;
@@ -270,10 +280,15 @@ function renderInvs(){
   el.innerHTML=[...store.invs].sort((a,b)=>b.ts-a.ts).map(i=>`<div class="inv"><button class="open" type="button" data-id="${esc(i.id)}"><b>${esc(i.nom)}</b><span class="mute">${i.rows.length} véhicules · ${i.zones.length} zones · créé le ${esc(i.cree)}</span></button><span>→</span></div>`).join('');
   el.querySelectorAll('.open').forEach(b=>b.onclick=()=>openInv(b.dataset.id));
 }
+let showAll=false;
+$('moreBtn').onclick=()=>{showAll=!showAll;renderRows()};
 function renderRows(){
   $('cnt').textContent=cur.rows.length;$('empty').classList.toggle('hide',cur.rows.length>0);
-  $('rows').innerHTML=[...cur.rows].sort((a,b)=>b.ts-a.ts).map(s=>`<tr><td data-l="Zone">${esc(s.zone)}</td><td data-l="Immat" class="mono">${esc(s.immat)}</td><td data-l="VIN" class="mono">${esc(s.vin)}</td><td data-l="Heure" class="mono">${esc(s.heure)}</td><td><button class="del" type="button" data-id="${esc(s.id)}" aria-label="Supprimer">×</button></td></tr>`).join('');
-  $('rows').querySelectorAll('.del').forEach(b=>b.onclick=()=>armed(b,'Suppr ?',()=>{cur.rows=cur.rows.filter(r=>r.id!==b.dataset.id);save();renderRows()}));
+  const all=[...cur.rows].sort((a,b)=>b.ts-a.ts),list=showAll?all:all.slice(0,10);
+  $('rows').innerHTML=list.map(s=>`<div class="ln"><b>${esc(s.immat)||'—'}</b><span class="v">${esc(s.vin)||'—'}</span><span>${esc(s.zone)}</span><span>${esc(String(s.heure).slice(0,5))}</span><button class="del" type="button" data-id="${esc(s.id)}" aria-label="Supprimer la ligne ${esc(s.immat||s.vin)}">×</button></div>`).join('');
+  $('moreBtn').classList.toggle('hide',all.length<=10);
+  $('moreBtn').textContent=showAll?'Afficher seulement les 10 dernières':`Voir les ${all.length} lignes`;
+  $('rows').querySelectorAll('.del').forEach(b=>b.onclick=()=>armed(b,'Oui ?',()=>{cur.rows=cur.rows.filter(r=>r.id!==b.dataset.id);save();renderRows()}));
 }
 function armed(b,label,fn){
   if(b.dataset.armed!=='1'){const old=b.textContent;b.dataset.armed='1';b.textContent=label;setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent=old}},3000);return}
