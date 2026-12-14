@@ -157,22 +157,27 @@ let cur=null,zoneSel=null,lastZone=null;
 
 /* ================= Normalisation / reconnaissance ================= */
 const L2D={O:'0',Q:'0',D:'0',I:'1',L:'1',Z:'2',S:'5',B:'8',G:'6',T:'7'};
-const D2L={'2':'Z','5':'S','8':'B','6':'G','4':'A','7':'T'};
+const D2L={'2':'Z','5':'S','8':'B','6':'G','4':'A','7':'T','0':'Q'};
 const PAT=[0,0,1,1,1,0,0];// 0 = lettre, 1 = chiffre (SIV AA-123-AA)
 const fmtSiv=r=>r.slice(0,2)+'-'+r.slice(2,5)+'-'+r.slice(5);
 const sivOk=r=>/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(r)&&!/[IOU]/.test(r.slice(0,2)+r.slice(5))&&r.slice(0,2)!=='SS'&&r.slice(5)!=='SS'&&r.slice(2,5)!=='000';
-/* Renvoie {p, sur} : sur = lu tel quel sans correction */
+/* Corrige un groupe de 7 caractères selon le modèle lettre/chiffre ; null si plus de `max` corrections */
+function fixSiv(w,max){
+  let n=0,ok=true;const r=[...w].map((c,k)=>{
+    if(PAT[k]){if(/\d/.test(c))return c;if(L2D[c]){n++;return L2D[c]}}else{if(/[A-Z]/.test(c))return c;if(D2L[c]){n++;return D2L[c]}}
+    ok=false;return c}).join('');
+  return ok&&n<=max&&sivOk(r)?r:null;
+}
+/* Renvoie {p} : priorité à la structure AA-123-AA avec ses tirets, puis 7 caractères exacts, puis 1 correction max */
 function findPlate(text){
-  const s=String(text).toUpperCase().replace(/[^A-Z0-9]/g,'');
-  for(let i=0;i+7<=s.length;i++){const w=s.slice(i,i+7);if(sivOk(w))return{p:fmtSiv(w),sur:/[A-Z]{2}-\d{3}-[A-Z]{2}/.test(String(text).toUpperCase().replace(/\s*-\s*/g,'-'))}}
-  for(let i=0;i+7<=s.length;i++){
-    let ok=true;const r=[...s.slice(i,i+7)].map((c,k)=>{
-      if(PAT[k]){if(/\d/.test(c))return c;if(L2D[c])return L2D[c]}else{if(/[A-Z]/.test(c))return c;if(D2L[c])return D2L[c]}
-      ok=false;return c}).join('');
-    if(ok&&sivOk(r))return{p:fmtSiv(r),sur:false};
-  }
+  const T=String(text).toUpperCase();
+  const re=/([A-Z0-9]{2})\s*[-–]\s*([A-Z0-9]{3})\s*[-–]\s*([A-Z0-9]{2})/g;let m;
+  while((m=re.exec(T))){const r=fixSiv(m[1]+m[2]+m[3],3);if(r)return{p:fmtSiv(r)};re.lastIndex=m.index+1}
+  const s=T.replace(/[^A-Z0-9]/g,'');
+  for(let i=0;i+7<=s.length;i++){const w=s.slice(i,i+7);if(sivOk(w))return{p:fmtSiv(w)}}
+  for(let i=0;i+7<=s.length;i++){const r=fixSiv(s.slice(i,i+7),1);if(r)return{p:fmtSiv(r)}}
   const f=String(text).toUpperCase().match(/\b(\d{1,4})\s*([A-HJ-NP-Z]{2,3})\s*(\d{2}|2A|2B)\b/);// ancien format FNI
-  return f?{p:`${f[1]} ${f[2]} ${f[3]}`,sur:false}:null;
+  return f?{p:`${f[1]} ${f[2]} ${f[3]}`}:null;
 }
 function cleanVin(t){return String(t).toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/O/g,'0').replace(/Q/g,'0').replace(/I/g,'1')}
 const TR={A:1,B:2,C:3,D:4,E:5,F:6,G:7,H:8,J:1,K:2,L:3,M:4,N:5,P:7,R:9,S:2,T:3,U:4,V:5,W:6,X:7,Y:8,Z:9},WT=[8,7,6,5,4,3,2,10,0,9,8,7,6,5,4,3,2];
@@ -275,7 +280,7 @@ function setMode(m){
 }
 $('mPlate').onclick=()=>setMode('plate');$('mVin').onclick=()=>setMode('vin');
 function camMsg(t){$('camMsg').textContent=t}
-function resume(){paused=false;$('band').classList.remove('hit');if(running)camMsg(mode==='plate'?'Vise la plaque dans le cadre':'Vise le code-barres ou le VIN dans le cadre')}
+function resume(){paused=false;votes=[];$('band').classList.remove('hit');if(running)camMsg(mode==='plate'?'Vise la plaque dans le cadre':'Vise le code-barres ou le VIN dans le cadre')}
 $('readBtn').onclick=resume;
 
 async function startCam(){
@@ -303,11 +308,12 @@ $('torchBtn').onclick=async()=>{try{torchOn=!torchOn;await track.applyConstraint
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stopCam()});
 
 /* Découpe le cadre jaune dans l'image vidéo (vidéo en object-fit:cover) */
-function grabBand(scaleTo){
+function grabBand(scaleTo,sub){
   const v=$('video'),vw=v.videoWidth,vh=v.videoHeight;if(!vw)return null;
   const el=$('cam').getBoundingClientRect(),b=$('band').getBoundingClientRect();
   const k=Math.max(el.width/vw,el.height/vh),ox=(vw*k-el.width)/2,oy=(vh*k-el.height)/2;
-  const sx=(b.left-el.left+ox)/k,sy=(b.top-el.top+oy)/k,sw=b.width/k,sh=b.height/k;
+  let sx=(b.left-el.left+ox)/k,sy=(b.top-el.top+oy)/k,sw=b.width/k,sh=b.height/k;
+  if(sub){sx+=sub.x*sw;sy+=sub.y*sh;sw*=sub.w;sh*=sub.h}
   const out=Math.min(3,scaleTo/sw);work.width=Math.round(sw*out);work.height=Math.round(sh*out);
   wctx.drawImage(v,sx,sy,sw,sh,0,0,work.width,work.height);return work;
 }
@@ -351,9 +357,31 @@ async function getOcr(){
   })().catch(e=>{ocrLoading=null;camMsg('Lecteur de plaques indisponible (réseau ?) : saisis à la main.');return null});
   return ocrLoading;
 }
-async function readText(){
+/* Repère la plaque dans le cadre : zone la plus dense en traits verticaux (caractères),
+   alors que les barres de calandre sont horizontales. Renvoie la sous-zone en fractions du cadre. */
+function locatePlate(){
+  const c=grabBand(640);if(!c)return null;
+  const W=c.width,H=c.height,d=wctx.getImageData(0,0,W,H).data,g=new Float32Array(W*H);
+  for(let i=0,j=0;i<d.length;i+=4,j++)g[j]=d[i]*.3+d[i+1]*.59+d[i+2]*.11;
+  const row=new Float32Array(H),E=new Uint8Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W-2;x++){const e=Math.abs(g[y*W+x+2]-g[y*W+x])>45?1:0;E[y*W+x]=e;row[y]+=e}
+  const sm=(a,r)=>a.map((_,i)=>{let s=0,n=0;for(let k=Math.max(0,i-r);k<=Math.min(a.length-1,i+r);k++){s+=a[k];n++}return s/n});
+  const rs=sm(row,Math.max(1,H*.04|0));let ym=0;for(let y=1;y<H;y++)if(rs[y]>rs[ym])ym=y;
+  if(rs[ym]<W*.04)return null;
+  let y0=ym,y1=ym;while(y0>0&&rs[y0-1]>rs[ym]*.45)y0--;while(y1<H-1&&rs[y1+1]>rs[ym]*.45)y1++;
+  const col=new Float32Array(W);for(let y=y0;y<=y1;y++)for(let x=0;x<W;x++)col[x]+=E[y*W+x];
+  const cs=sm(col,Math.max(2,W*.015|0));let xm=0;for(let x=1;x<W;x++)if(cs[x]>cs[xm])xm=x;
+  const th=cs[xm]*.25,gap=W*.06;let x0=xm,x1=xm,miss=0;
+  for(let x=xm;x>=0;x--){if(cs[x]>th){x0=x;miss=0}else if(++miss>gap)break}
+  miss=0;for(let x=xm;x<W;x++){if(cs[x]>th){x1=x;miss=0}else if(++miss>gap)break}
+  const ph=y1-y0+1,pw=x1-x0+1;if(pw<W*.15||pw/ph<1.5)return null;
+  const my=ph*.35,mx=W*.02;
+  const fx=Math.max(0,x0-mx)/W,fy=Math.max(0,y0-my)/H;
+  return{x:fx,y:fy,w:Math.min(1,(x1+mx)/W)-fx,h:Math.min(1,(y1+my)/H)-fy};
+}
+async function readText(sub){
   const w=await getOcr();if(!w||!running)return'';
-  const c=grabBand(2200);if(!c)return'';
+  const c=grabBand(2200,sub);if(!c)return'';
   const {data}=await w.recognize(boostContrast(c));return data.text||'';
 }
 
@@ -363,7 +391,9 @@ function hit(field,value){
   try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}
   try{if(audio){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=1200;g.gain.value=.08;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.09)}}catch(e){}
 }
-function confirmRead(v){if(v===lastRead)sameCount++;else{lastRead=v;sameCount=1}return sameCount>=2}
+/* Vote : une valeur est retenue quand elle sort `need` fois sur les 6 dernières lectures */
+let votes=[];
+function vote(v,need){votes.push(v);if(votes.length>6)votes.shift();return votes.filter(x=>x===v).length>=need}
 
 let nRead=0;
 function dbg(raw,ms){nRead++;$('dbg').textContent=`Lecture n°${nRead} (${ms} ms) : ${String(raw).replace(/\s+/g,' ').trim().slice(0,40)||'(rien)'}`}
@@ -380,16 +410,13 @@ async function loop(){
         if(vb){dbg('code-barres '+vb,Math.round(performance.now()-t0));hit('fVin',vb)}
         else{
           const raw=await readText();dbg(raw,Math.round(performance.now()-t0));
-          const v=findVin(raw);
-          if(v&&(v.sur||confirmRead(v.vin)))hit('fVin',v.vin);
-          else if(!v){// VIN partiel (15-16 caractères) lu 3 fois à l'identique : pré-remplit, l'utilisateur complète
-            const part=(cleanVin(raw).match(/[A-HJ-NPR-Z0-9]{15,16}/)||[])[0];
-            if(part&&confirmRead(part)&&sameCount>=3){hit('fVin',part);camMsg(`VIN incomplet (${part.length}/17) : complète le caractère manquant`)}
-          }
+          const v=findVin(raw);// clé de contrôle valide : 2 lectures identiques ; sinon 4 sur 6
+          if(v&&vote(v.vin,v.sur?2:4))hit('fVin',v.vin);
         }
       }else{
-        const raw=await readText();dbg(raw,Math.round(performance.now()-t0));
-        const p=findPlate(raw);if(p&&(p.sur||confirmRead(p.p)))hit('fImmat',p.p);
+        const sub=locatePlate();
+        const raw=await readText(sub);dbg((sub?'[plaque repérée] ':'')+raw,Math.round(performance.now()-t0));
+        const p=findPlate(raw);if(p&&vote(p.p,4))hit('fImmat',p.p);
       }
     }catch(e){$('dbg').textContent='Erreur lecture : '+(e&&e.message||e)}
     busy=false;await sleep(120);
