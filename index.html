@@ -102,7 +102,7 @@ td.mono{font-variant-numeric:tabular-nums;white-space:nowrap}
   </div>
   <button id="trigger" class="trigger" type="button">Maintenir pour scanner</button>
   <div class="row" style="margin-top:8px">
-    <button id="torchBtn" type="button" class="hide">Lampe</button>
+    <button id="torchBtn" type="button" class="hide" aria-pressed="true">Flash plaques : activé</button>
     <button id="stopBtn" type="button" class="ghost" disabled>Couper la caméra</button>
   </div>
   <div class="mute" id="dbg" style="font-size:13px;margin-top:4px;overflow-wrap:anywhere"></div>
@@ -110,8 +110,8 @@ td.mono{font-variant-numeric:tabular-nums;white-space:nowrap}
   <form id="fiche" class="card">
     <label class="f" for="fImmat">Immatriculation</label>
     <div class="fld"><input id="fImmat" autocomplete="off" autocapitalize="characters" placeholder="AA-123-AA"><button type="button" data-clear="fImmat" aria-label="Effacer">×</button></div>
-    <label class="f" for="fVin">VIN</label>
-    <div class="fld"><input id="fVin" autocomplete="off" autocapitalize="characters" placeholder="17 caractères"><button type="button" data-clear="fVin" aria-label="Effacer">×</button></div>
+    <label class="f" for="fVin">VIN (8 derniers caractères)</label>
+    <div class="fld"><input id="fVin" autocomplete="off" autocapitalize="characters" placeholder="Ex. RG048961"><button type="button" data-clear="fVin" aria-label="Effacer">×</button></div>
     <div class="msg bad" id="chkMsg"></div>
     <label class="f">Zone</label>
     <div class="chips" id="chips"></div>
@@ -127,7 +127,7 @@ td.mono{font-variant-numeric:tabular-nums;white-space:nowrap}
     <textarea id="zEdit" rows="5"></textarea>
     <div class="row" style="margin-top:10px"><button id="zSave" class="pri" type="button">Enregistrer</button><button id="zCancel" type="button">Annuler</button></div>
   </div>
-  <table class="stack"><thead><tr><th>Zone</th><th>Immat</th><th>VIN</th><th>Heure</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  <table class="stack"><thead><tr><th>Zone</th><th>Immat</th><th>VIN (8)</th><th>Heure</th><th></th></tr></thead><tbody id="rows"></tbody></table>
   <p class="mute" id="empty">Aucun véhicule pour l'instant.</p>
   <div class="row" style="margin-top:24px"><button id="delInv" type="button" class="ghost" style="color:var(--bad)">Supprimer cet inventaire</button></div>
 </section>
@@ -195,12 +195,12 @@ function findVin(text){
   return wins.length?{vin:wins[wins.length-1],sur:false}:null;
 }
 function normImmat(v){const s=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return /^[A-Z]{2}\d{3}[A-Z]{2}$/.test(s)?fmtSiv(s):String(v||'').toUpperCase().trim()}
-function normVin(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function normVin(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(-8)}
 
 function check(){
   const im=$('fImmat').value.trim(),vin=normVin($('fVin').value),m=[];
   if(im&&!/^[A-Z]{2}-\d{3}-[A-Z]{2}$/.test(normImmat(im)))m.push('Immat hors format AA-123-AA : à vérifier');
-  if(vin&&vin.length!==17)m.push(`VIN : ${vin.length} caractères au lieu de 17`);
+  if(vin&&vin.length!==8)m.push(`VIN : ${vin.length} caractères au lieu de 8`);
   if(vin&&/[IOQ]/.test(vin))m.push('VIN : contient I, O ou Q (impossible)');
   const dup=cur&&cur.rows.find(s=>(im&&s.immat===normImmat(im))||(vin&&s.vin===vin));
   if(dup)m.push(`Déjà saisi (zone ${dup.zone}, ${dup.heure})`);
@@ -220,7 +220,7 @@ function openInv(id){
   $('vList').classList.add('hide');$('vInv').classList.remove('hide');$('backBtn').classList.remove('hide');
   $('title').textContent=cur.nom;$('zoneEdit').classList.add('hide');$('expMsg').textContent='';
   resetFiche();renderRows();
-  setTimeout(()=>{getOcr();zxReader()},300);
+  setTimeout(()=>{getVinRec();zxReader()},300);
 }
 $('backBtn').onclick=showList;
 
@@ -287,7 +287,7 @@ function setMode(m){
 $('mPlate').onclick=()=>setMode('plate');$('mVin').onclick=()=>setMode('vin');
 function camMsg(t){$('camMsg').textContent=t}
 const SCAN_MSG=()=>mode==='plate'?'Vise la plaque dans le cadre':'Vise le code-barres ou le VIN dans le cadre';
-function resume(){paused=false;votes=[];$('band').classList.remove('hit');if(running)camMsg(holding?SCAN_MSG():IDLE_MSG)}
+function resume(){paused=false;votes=[];reads8=[];$('band').classList.remove('hit');if(running)camMsg(holding?SCAN_MSG():IDLE_MSG)}
 
 async function startCam(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status('Caméra non disponible : ouvre l\'appli en https dans Safari ou Chrome.','bad');return false}
@@ -311,8 +311,8 @@ $('stopBtn').onclick=stopCam;
 
 /* ---- Gâchette : la caméra n'analyse que tant que le bouton est maintenu ---- */
 function setTrigger(on,label){const t=$('trigger');t.classList.toggle('on',on);t.textContent=label||(on?'Scan en cours… relâche pour arrêter':'Maintenir pour scanner')}
-function freeze(){// fige l'image et met le capteur au repos
-  try{$('video').pause()}catch(e){}if(track)track.enabled=false;
+function freeze(){// fige l'image, éteint le flash et met le capteur au repos
+  setTorch(false);try{$('video').pause()}catch(e){}if(track)track.enabled=false;
   clearTimeout(idleT);idleT=setTimeout(()=>{if(!holding&&running)stopCam()},IDLE_MS);
 }
 async function press(e){
@@ -322,8 +322,9 @@ async function press(e){
   if(!running&&!(await startCam())){holding=false;setTrigger(false);return}
   if(!holding){freeze();return}// relâché pendant le démarrage
   track.enabled=true;await $('video').play().catch(()=>{});
-  paused=false;votes=[];$('band').classList.remove('hit');
-  camMsg(ocr?SCAN_MSG():'Chargement du lecteur… (une seule fois)');
+  setTorch(mode==='plate'&&autoFlash);
+  paused=false;votes=[];reads8=[];$('band').classList.remove('hit');
+  camMsg(vinSess||ocr?SCAN_MSG():'Chargement du lecteur… (une seule fois, ~20 Mo)');
   if(!looping)loop();
 }
 function release(){
@@ -338,7 +339,16 @@ trg.addEventListener('pointerdown',press);
 trg.addEventListener('contextmenu',e=>e.preventDefault());
 trg.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();press()}});
 trg.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter')release()});
-$('torchBtn').onclick=async()=>{try{torchOn=!torchOn;await track.applyConstraints({advanced:[{torch:torchOn}]})}catch(e){torchOn=false}};
+/* Flash automatique : allumé pendant l'appui en mode Plaque (plaque réfléchissante), jamais en mode VIN (reflets sur le pare-brise) */
+let autoFlash=true;try{autoFlash=localStorage.getItem('invFlash')!=='0'}catch(e){}
+function renderFlash(){$('torchBtn').textContent='Flash plaques : '+(autoFlash?'activé':'désactivé');$('torchBtn').setAttribute('aria-pressed',autoFlash)}
+function setTorch(on){
+  if(!track||torchOn===on)return;
+  try{const caps=track.getCapabilities?track.getCapabilities():{};if(!caps.torch)return}catch(e){return}
+  torchOn=on;track.applyConstraints({advanced:[{torch:on}]}).catch(()=>{torchOn=false});
+}
+$('torchBtn').onclick=()=>{autoFlash=!autoFlash;try{localStorage.setItem('invFlash',autoFlash?'1':'0')}catch(e){}renderFlash();if(holding)setTorch(mode==='plate'&&autoFlash)};
+renderFlash();
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stopCam()});
 
 /* Découpe le cadre jaune dans l'image vidéo (vidéo en object-fit:cover) */
@@ -413,6 +423,63 @@ function locatePlate(){
   const fx=Math.max(0,x0-mx)/W,fy=Math.max(0,y0-my)/H;
   return{x:fx,y:fy,w:Math.min(1,(x1+mx)/W)-fx,h:Math.min(1,(y1+my)/H)-fy};
 }
+/* ===== Lecteur plaques et VIN : PaddleOCR PP-OCRv3 (licence Apache 2.0) exécuté dans le téléphone via onnxruntime-web ===== */
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+const VIN_KEYS={"25":"2","26":"0","27":"8","29":"7","93":"1","94":"3","425":"H","631":"5","632":"4","933":"6","1109":"9","1217":"S","1218":"Y","1219":"F","1220":"D","1221":"A","1310":"P","1381":"T","2697":"J","3506":"L","3587":"I","3588":"B","3589":"N","3639":"M","4136":"Z","4244":"C","4381":"E","4497":"U","4731":"Q","4741":"O","5033":"W","5127":"R","5128":"G","5193":"K","5200":"X","5405":"V"};
+const VIN_IDX=Object.keys(VIN_KEYS).map(Number);
+let vinSess=null,vinLoading=null,vinFail=false;
+/* VIN complet dans le texte lu : 17 caractères dont les 4 derniers sont des chiffres.
+   Plusieurs possibilités (logo lu comme une lettre) : on préfère un code constructeur connu, sinon la dernière. */
+const WMI=['VF1','VF2','UU1','VFA','LSJ','VF3','VF7','VR3','VR7','WVW','WAU','WBA','ZFA','TMB','VSS','SAL','JTD','KNA','KMH','YV1','W0L','WF0','LS7','LGX','L6T'];
+function pick17(txt){
+  const s=cleanVin(txt),c=[];
+  for(let i=0;i+17<=s.length;i++){const w=s.slice(i,i+17);if(/^[A-HJ-NPR-Z0-9]{13}\d{4}$/.test(w))c.push(w)}
+  return c.find(w=>WMI.includes(w.slice(0,3)))||c[c.length-1]||null;
+}
+const loadScript=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+function getVinRec(){
+  if(vinSess||vinFail)return Promise.resolve(vinSess);if(vinLoading)return vinLoading;
+  vinLoading=(async()=>{
+    if(typeof ort==='undefined')await loadScript(ORT+'ort.wasm.min.js');
+    ort.env.wasm.wasmPaths=ORT;ort.env.wasm.numThreads=1;
+    vinSess=await ort.InferenceSession.create('vin-rec.onnx',{executionProviders:['wasm']});
+    if(running&&!holding)camMsg(IDLE_MSG);else if(holding)camMsg(SCAN_MSG());
+    return vinSess;
+  })().catch(e=>{vinFail=true;console.warn('Lecteur VIN indisponible',e);return null}).finally(()=>{vinLoading=null});
+  return vinLoading;
+}
+/* Recadre en hauteur sur la ligne de caractères : renvoie {x,y,w,h} en pixels du canvas */
+function tightCrop(c){
+  const W=c.width,H=c.height,d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data,g=new Float32Array(W*H);
+  for(let i=0,j=0;i<d.length;i+=4,j++)g[j]=d[i]*.299+d[i+1]*.587+d[i+2]*.114;
+  const E=new Uint8Array(W*H),row=new Float32Array(H);
+  for(let y=0;y<H;y++)for(let x=0;x<W-2;x++){if(Math.abs(g[y*W+x+2]-g[y*W+x])>40){E[y*W+x]=1;row[y]++}}
+  const sm=(a,r)=>{const o=new Float32Array(a.length);for(let i=0;i<a.length;i++){let s=0,n=0;for(let k=Math.max(0,i-r);k<=Math.min(a.length-1,i+r);k++){s+=a[k];n++}o[i]=s/n}return o};
+  const rs=sm(row,Math.max(1,H/50|0));let ym=0;for(let y=1;y<H;y++)if(rs[y]>rs[ym])ym=y;
+  if(rs[ym]<W*.04)return{x:0,y:0,w:W,h:H};
+  let y0=ym,y1=ym;while(y0>0&&rs[y0-1]>rs[ym]*.35)y0--;while(y1<H-1&&rs[y1+1]>rs[ym]*.35)y1++;
+  // pleine largeur : recadrer à gauche/droite coupait parfois le début du VIN
+  const ph=y1-y0+1,my=ph*.25|0,Y0=Math.max(0,y0-my),Y1=Math.min(H,y1+my+1);
+  return{x:0,y:Y0,w:W,h:Y1-Y0};
+}
+const recCv=document.createElement('canvas'),recCtx=recCv.getContext('2d',{willReadFrequently:true});
+async function recVin(){
+  const c=grabBand(1100);if(!c)return'';
+  const r=tightCrop(c),h=48,w=Math.max(16,Math.min(1600,Math.ceil(h*r.w/r.h)));
+  recCv.width=w;recCv.height=h;recCtx.drawImage(c,r.x,r.y,r.w,r.h,0,0,w,h);
+  const d=recCtx.getImageData(0,0,w,h).data,n=w*h,f=new Float32Array(3*n);
+  for(let i=0;i<n;i++){f[i]=d[4*i+2]/127.5-1;f[n+i]=d[4*i+1]/127.5-1;f[2*n+i]=d[4*i]/127.5-1}// BGR, normalisé [-1,1]
+  const out=await vinSess.run({[vinSess.inputNames[0]]:new ort.Tensor('float32',f,[1,3,h,w])});
+  const o=out[vinSess.outputNames[0]],T=o.dims[1],C=o.dims[2],p=o.data;
+  let s='',prev=-1;
+  for(let t=0;t<T;t++){// décodage CTC limité aux lettres et chiffres
+    let best=0,bv=p[t*C];for(const k of VIN_IDX){const v=p[t*C+k];if(v>bv){bv=v;best=k}}
+    if(best!==prev&&best!==0)s+=VIN_KEYS[best];prev=best;
+  }
+  return s;
+}
+
+
 async function readText(sub){
   const w=await getOcr();if(!w||!running)return'';
   const c=grabBand(2200,sub);if(!c)return'';
@@ -426,7 +493,22 @@ function hit(field,value){
   try{if(audio){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=1200;g.gain.value=.08;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.09)}}catch(e){}
 }
 /* Vote : une valeur est retenue quand elle sort `need` fois sur les 6 dernières lectures */
-let votes=[];
+let votes=[],reads8=[];
+/* 8 derniers caractères du VIN lus dans le texte : 4 derniers = chiffres (norme ISO 3779) */
+const L2N={O:'0',D:'0',Q:'0',I:'1',L:'1',Z:'2',S:'5',B:'8',G:'6',T:'7'};
+function tail8(raw){
+  const runs=cleanVin(raw).match(/[A-HJ-NPR-Z0-9]{8,}/g);if(!runs)return null;
+  let t=runs[runs.length-1].slice(-8);
+  t=t.slice(0,4)+[...t.slice(4)].map(c=>/\d/.test(c)?c:(L2N[c]||c)).join('');
+  return /\d{4}$/.test(t)?t:null;
+}
+/* Vote caractère par caractère sur les 6 dernières lectures : chaque position doit sortir au moins 3 fois */
+function consensus(t){
+  reads8.push(t);if(reads8.length>6)reads8.shift();if(reads8.length<3)return null;
+  let out='';
+  for(let i=0;i<8;i++){const n={};reads8.forEach(r=>n[r[i]]=(n[r[i]]||0)+1);const [c,k]=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];if(k<3)return null;out+=c}
+  return out;
+}
 function vote(v,need){votes.push(v);if(votes.length>6)votes.shift();return votes.filter(x=>x===v).length>=need}
 
 let nRead=0;
@@ -442,16 +524,26 @@ async function loop(){
         const c=grabBand(1400);
         const codes=c?await readBarcode(c):[];
         const vb=codes.map(vinFromBarcode).find(Boolean);
-        if(vb){dbg('code-barres '+vb,Math.round(performance.now()-t0));hit('fVin',vb)}
-        else{
+        if(vb){dbg('code-barres '+vb,Math.round(performance.now()-t0));hit('fVin',vb.slice(-8))}
+        else if(await getVinRec()){// lecteur PaddleOCR : VIN complet (17) exigé, 8 derniers lus 2 fois à l'identique
+          const txt=await recVin(),v17=pick17(txt);dbg('[VIN] '+txt+(v17?'':' (incomplet)'),Math.round(performance.now()-t0));
+          if(v17&&vote(v17.slice(-8),2))hit('fVin',v17.slice(-8));
+        }
+        else{// secours : ancien lecteur
           const raw=await readText();dbg(raw,Math.round(performance.now()-t0));
-          const v=findVin(raw);// clé de contrôle valide : 2 lectures identiques ; sinon 4 sur 6
-          if(v&&vote(v.vin,v.sur?2:4))hit('fVin',v.vin);
+          const v=findVin(raw);
+          if(v&&v.sur&&vote(v.vin,2))hit('fVin',v.vin.slice(-8));// VIN complet avec clé de contrôle valide
+          else{const t=tail8(raw);const c=t&&consensus(t);if(c)hit('fVin',c)}
         }
       }else{
-        const sub=locatePlate();
-        const raw=await readText(sub);dbg((sub?'[plaque repérée] ':'')+raw,Math.round(performance.now()-t0));
-        const p=findPlate(raw);if(p&&vote(p.p,4))hit('fImmat',p.p);
+        if(await getVinRec()){// lecteur PaddleOCR : 2 lectures identiques suffisent
+          const txt=await recVin();dbg('[plaque] '+txt,Math.round(performance.now()-t0));
+          const p=findPlate(txt);if(p&&vote(p.p,2))hit('fImmat',p.p);
+        }else{// secours : ancien lecteur, plaque repérée puis 4 lectures sur 6
+          const sub=locatePlate();
+          const raw=await readText(sub);dbg((sub?'[plaque repérée] ':'')+raw,Math.round(performance.now()-t0));
+          const p=findPlate(raw);if(p&&vote(p.p,4))hit('fImmat',p.p);
+        }
       }
     }catch(e){$('dbg').textContent='Erreur lecture : '+(e&&e.message||e)}
     busy=false;await sleep(120);
@@ -461,8 +553,8 @@ async function loop(){
 
 /* ================= Export ================= */
 function buildXlsx(){
-  const rows=[...cur.rows].sort((a,b)=>a.ts-b.ts).map(s=>({Inventaire:cur.nom,Zone:s.zone,Immatriculation:s.immat,VIN:s.vin,Commentaire:s.commentaire||'',Date:s.date,Heure:s.heure}));
-  const ws=XLSX.utils.json_to_sheet(rows,{header:['Inventaire','Zone','Immatriculation','VIN','Commentaire','Date','Heure']});
+  const rows=[...cur.rows].sort((a,b)=>a.ts-b.ts).map(s=>({Inventaire:cur.nom,Zone:s.zone,Immatriculation:s.immat,'VIN (8 derniers)':s.vin,Commentaire:s.commentaire||'',Date:s.date,Heure:s.heure}));
+  const ws=XLSX.utils.json_to_sheet(rows,{header:['Inventaire','Zone','Immatriculation','VIN (8 derniers)','Commentaire','Date','Heure']});
   ws['!cols']=[{wch:28},{wch:18},{wch:14},{wch:20},{wch:30},{wch:11},{wch:9}];ws['!autofilter']={ref:ws['!ref']};
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Inventaire');
   const name=(cur.nom.replace(/[\\/:*?"<>|]+/g,'-').trim()||'inventaire')+'.xlsx';
