@@ -30,7 +30,7 @@ label.f{display:block;font-weight:700;font-size:12px;color:var(--mute);margin:12
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .hide{display:none!important}
 .card{background:var(--card);border:1px solid #DCE3E9;border-radius:14px;padding:14px;margin:12px 0}
-.msg{font-size:14px;margin-top:6px;min-height:1.2em}.bad{color:var(--bad)}.ok{color:var(--ok)}
+.msg{font-size:14px;margin-top:6px}.msg:empty{display:none}.bad{color:var(--bad)}.ok{color:var(--ok)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -81,16 +81,17 @@ label.f{display:block;font-weight:700;font-size:12px;color:var(--mute);margin:12
 .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:3px}
 .seg button{height:40px;min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--petrol);font-weight:600;padding:0}
 .seg button[aria-pressed=true]{background:var(--navy);color:#fff;font-weight:700}
-.cam{position:relative;background:#1b252c;border-radius:14px;overflow:hidden;aspect-ratio:4/3;margin-top:10px;touch-action:manipulation}
+.cam{position:relative;background:#1b252c;border-radius:14px;overflow:hidden;aspect-ratio:16/9;margin-top:10px;touch-action:manipulation}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.band{position:absolute;left:7.5%;width:85%;height:22%;top:50%;transform:translateY(-50%);border:3px solid var(--gold);border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transition:border-color .15s}
+.band{position:absolute;left:7.5%;width:85%;height:30%;top:50%;transform:translateY(-50%);border:3px solid var(--gold);border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transition:border-color .15s}
 .band.hit{border-color:var(--hit)}
 .camMsg{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#fff;font-size:14px;font-weight:600;text-shadow:0 1px 3px #000;padding:0 10px}
-.camOff{position:absolute;inset:0;display:grid;place-items:center;color:#d5dee5;text-align:center;padding:20px;font-size:15px}
+.camOff{position:absolute;inset:0;display:grid;place-items:center;color:#d5dee5;text-align:center;padding:14px;font-size:14px}
+.camStat{position:absolute;top:6px;left:8px;color:#fff;font-size:11px;font-weight:600;background:rgba(0,0,0,.45);padding:2px 7px;border-radius:10px;font-variant-numeric:tabular-nums}.camStat:empty{display:none}
 .scanRow{display:flex;gap:8px;margin-top:10px}
-.trigger{flex:1;min-height:76px;border:0;border-radius:14px;background:var(--gold);color:var(--navy);font-size:19px;font-weight:800;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+.trigger{flex:1;min-height:64px;border:0;border-radius:14px;background:var(--gold);color:var(--navy);font-size:19px;font-weight:800;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 .trigger.on{background:var(--hit);color:#0b2a17}
-.flash{width:76px;min-height:76px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--mute);font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;flex:none}
+.flash{width:70px;min-height:64px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--mute);font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;flex:none}
 .flash svg{fill:none;stroke:var(--mute)}
 .flash[aria-pressed=true]{border-color:var(--gold);color:var(--navy)}
 .flash[aria-pressed=true] svg{fill:var(--gold);stroke:var(--navy)}
@@ -122,6 +123,7 @@ summary{cursor:pointer;font-weight:600;color:var(--petrol);min-height:32px}
     <video id="video" playsinline muted></video>
     <div class="band hide" id="band"></div>
     <div class="camMsg" id="camMsg"></div>
+    <div class="camStat" id="camStat"></div>
     <div class="camOff" id="camOff"><div>La caméra s'allume quand tu appuies sur la gâchette.<br>Vise la plaque ou le VIN dans le cadre.</div></div>
   </div>
   <div class="scanRow">
@@ -307,8 +309,8 @@ $('fiche').addEventListener('submit',e=>{
   if(!zone){$('chkMsg').textContent='Précise la zone.';$('fAutre').focus();return}
   const d=nowParts();
   cur.rows.push({id:rid(),zone,immat,vin,commentaire:$('fCom').value.trim(),date:d.date,heure:d.heure,ts:d.ts});
-  save();lastZone=zone;renderRows();status(`Enregistré : ${immat||vin} · ${zone}`,'ok');
-  resetFiche();
+  save();lastZone=zone;renderRows();status('');
+  resetFiche();camMsg(`Enregistré : ${immat||vin} · ${zone}`);
 });
 
 /* ================= Caméra ================= */
@@ -320,7 +322,7 @@ const IDLE_MSG='Maintiens la gâchette pour scanner';
 
 function setMode(m){
   mode=m;$('mPlate').setAttribute('aria-pressed',m==='plate');$('mVin').setAttribute('aria-pressed',m==='vin');
-  $('band').style.height=m==='plate'?'22%':'26%';resume();renderFlash();
+  $('band').style.height=m==='plate'?'30%':'34%';resume();renderFlash();
 }
 $('mPlate').onclick=()=>setMode('plate');$('mVin').onclick=()=>setMode('vin');
 function camMsg(t){$('camMsg').textContent=t}
@@ -355,7 +357,7 @@ function freeze(){// fige l'image, éteint le flash et met le capteur au repos
 }
 async function press(e){
   if(e){e.preventDefault();try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}}
-  if(holding)return;holding=true;clearTimeout(idleT);setTrigger(true);
+  if(holding)return;holding=true;nRead=0;$('camStat').textContent='';clearTimeout(idleT);setTrigger(true);
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume&&audio.resume()}catch(_){}
   if(!running&&!(await startCam())){holding=false;setTrigger(false);return}
   if(!holding){freeze();return}// relâché pendant le démarrage
@@ -554,7 +556,7 @@ function consensus(t){
 function vote(v,need){votes.push(v);if(votes.length>6)votes.shift();return votes.filter(x=>x===v).length>=need}
 
 let nRead=0;
-function dbg(raw,ms){nRead++;$('dbg').textContent=`Lecture n°${nRead} (${ms} ms) : ${String(raw).replace(/\s+/g,' ').trim().slice(0,40)||'(rien)'}`}
+function dbg(raw,ms){nRead++;$('camStat').textContent=`Lecture n°${nRead} · ${ms} ms`;$('dbg').textContent=`Lecture n°${nRead} (${ms} ms) : ${String(raw).replace(/\s+/g,' ').trim().slice(0,40)||'(rien)'}`}
 async function loop(){
   looping=true;
   while(running&&holding&&!paused){
